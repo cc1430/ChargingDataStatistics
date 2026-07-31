@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 充电数据统计</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .login-card {
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-height: calc(100vh - 2rem);
+            overflow: auto;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .input-field {
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .input-field:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .sms-btn {
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .sms-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body class="flex items-center justify-center p-4">
+    <div class="login-card w-full max-w-md p-6">
+        <!-- 标题 -->
+        <div class="text-center mb-4">
+            <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                <i class="fa fa-bolt text-purple-600 text-2xl"></i>
+            </div>
+            <h1 class="text-xl font-bold text-gray-800">充电业务数据统计</h1>
+            <p class="text-gray-500 text-sm mt-1">请登录您的账号</p>
+        </div>
+
+        <!-- 登录表单 -->
+        <form id="login-form" onsubmit="return false;">
+            <!-- 租户 -->
+            <div class="mb-3">
+                <label class="block text-base font-medium text-gray-700 mb-1">
+                    <i class="fa fa-building mr-1 text-purple-600 text-lg"></i>租户
+                </label>
+                <input type="text" id="tenant-name" placeholder="请输入租户名称"
+                    class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+            </div>
+
+            <!-- 用户账号 -->
+            <div class="mb-3">
+                <label class="block text-base font-medium text-gray-700 mb-1">
+                    <i class="fa fa-user mr-1 text-purple-600 text-lg"></i>用户账号
+                </label>
+                <input type="text" id="username" placeholder="请输入用户账号"
+                    class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+            </div>
+
+            <!-- 密码 -->
+            <div class="mb-3">
+                <label class="block text-base font-medium text-gray-700 mb-1">
+                    <i class="fa fa-lock mr-1 text-purple-600 text-lg"></i>密码
+                </label>
+                <input type="password" id="password" placeholder="请输入密码"
+                    class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+            </div>
+
+            <!-- 手机号 -->
+            <div class="mb-3">
+                <label class="block text-base font-medium text-gray-700 mb-1">
+                    <i class="fa fa-mobile mr-1 text-purple-600 text-lg"></i>手机号
+                </label>
+                <input type="tel" id="mobile" placeholder="请输入手机号" maxlength="11"
+                    class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+            </div>
+
+            <!-- 验证码 -->
+            <div class="mb-4">
+                <label class="block text-base font-medium text-gray-700 mb-1">
+                    <i class="fa fa-shield mr-1 text-purple-600 text-lg"></i>验证码
+                </label>
+                <div class="flex gap-2">
+                    <input type="text" id="sms-code" placeholder="请输入验证码" maxlength="6"
+                        class="input-field flex-1 px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+                    <button type="button" id="send-sms-btn"
+                        class="sms-btn px-3 py-2.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm font-medium">
+                        发送验证码
+                    </button>
+                </div>
+            </div>
+
+            <!-- 提示信息 -->
+            <div id="error-tip" class="hidden mb-3 p-2 bg-red-50 text-red-600 text-xs rounded-lg">
+                <i class="fa fa-exclamation-circle mr-1"></i>
+                <span id="error-tip-text"></span>
+            </div>
+
+            <!-- 登录按钮 -->
+            <button type="button" id="login-btn"
+                class="btn-primary w-full py-2.5 text-white rounded-lg font-semibold text-base">
+                <i class="fa fa-sign-in mr-2"></i>登 录
+            </button>
+        </form>
+    </div>
+
+    <script>
+        // 接口基础URL
+        const API_BASE = 'https://api-gateway.wasu.cn/charging-station/admin-api';
+
+        // 本地存储KEY
+        const STORAGE_KEYS = {
+            TENANT_ID: 'charging_tenant_id',
+            ACCESS_TOKEN: 'charging_access_token',
+            REFRESH_TOKEN: 'charging_refresh_token',
+            EXPIRES_TIME: 'charging_expires_time'
+        };
+
+        // ========== 免登录检查：token未过期则直接跳转主页 ==========
+        (function checkAutoLogin() {
+            const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+            const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
+            if (token && expiresTime && Date.now() < Number(expiresTime)) {
+                window.location.href = 'index.html';
+            }
+        })();
+
+        // DOM元素
+        const tenantNameInput = document.getElementById('tenant-name');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const mobileInput = document.getElementById('mobile');
+        const smsCodeInput = document.getElementById('sms-code');
+        const sendSmsBtn = document.getElementById('send-sms-btn');
+        const loginBtn = document.getElementById('login-btn');
+        const errorTip = document.getElementById('error-tip');
+        const errorTipText = document.getElementById('error-tip-text');
+
+        let tenantId = null;
+        let countdownTimer = null;
+
+        // 显示错误提示
+        function showError(msg) {
+            errorTipText.textContent = msg;
+            errorTip.classList.remove('hidden');
+        }
+
+        // 隐藏错误提示
+        function hideError() {
+            errorTip.classList.add('hidden');
+        }
+
+        // ========== 页面加载：获取租户ID ==========
+        async function fetchTenantId() {
+            const name = tenantNameInput.value.trim();
+            if (!name) {
+                showError('请输入租户名称');
+                return false;
+            }
+
+            try {
+                const url = `${API_BASE}/system/tenant/get-id-by-name?name=${encodeURIComponent(name)}`;
+                const response = await fetch(url, { method: 'GET', mode: 'cors' });
+
+                if (!response.ok) {
+                    throw new Error(`请求失败：${response.status}`);
+                }
+
+                const result = await response.json();
+                if (result.code === 200 && result.data) {
+                    tenantId = result.data;
+                    localStorage.setItem(STORAGE_KEYS.TENANT_ID, String(tenantId));
+                    console.log('获取租户ID成功：', tenantId);
+                    return true;
+                } else {
+                    showError(`获取租户ID失败：${result.msg || '未知错误'}`);
+                    return false;
+                }
+            } catch (error) {
+                console.error('获取租户ID异常：', error);
+                showError(`获取租户ID失败：${error.message}`);
+                return false;
+            }
+        }
+
+        // ========== 发送验证码 ==========
+        async function sendSmsCode() {
+            hideError();
+
+            const mobile = mobileInput.value.trim();
+            if (!mobile) {
+                showError('请输入手机号');
+                return;
+            }
+            if (!/^1\d{10}$/.test(mobile)) {
+                showError('请输入正确的手机号');
+                return;
+            }
+
+            if (!tenantId) {
+                const success = await fetchTenantId();
+                if (!success) return;
+            }
+
+            sendSmsBtn.disabled = true;
+            sendSmsBtn.textContent = '发送中...';
+
+            try {
+                const url = `${API_BASE}/system/auth/send-sms-code`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'tenant-id': String(tenantId),
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ mobile, scene: 21 })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`请求失败：${response.status}`);
+                }
+
+                const result = await response.json();
+                if (result.code === 200) {
+                    startCountdown();
+                } else {
+                    showError(`发送验证码失败：${result.msg || '未知错误'}`);
+                    sendSmsBtn.disabled = false;
+                    sendSmsBtn.textContent = '发送验证码';
+                }
+            } catch (error) {
+                console.error('发送验证码异常：', error);
+                showError(`发送验证码失败：${error.message}`);
+                sendSmsBtn.disabled = false;
+                sendSmsBtn.textContent = '发送验证码';
+            }
+        }
+
+        // 倒计时30秒
+        function startCountdown() {
+            let seconds = 30;
+            sendSmsBtn.disabled = true;
+            sendSmsBtn.textContent = `${seconds}s 后重新发送`;
+
+            countdownTimer = setInterval(() => {
+                seconds--;
+                if (seconds <= 0) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                    sendSmsBtn.disabled = false;
+                    sendSmsBtn.textContent = '发送验证码';
+                } else {
+                    sendSmsBtn.textContent = `${seconds}s 后重新发送`;
+                }
+            }, 1000);
+        }
+
+        // ========== 登录 ==========
+        async function doLogin() {
+            hideError();
+
+            const tenantName = tenantNameInput.value.trim();
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+            const mobile = mobileInput.value.trim();
+            const code = smsCodeInput.value.trim();
+
+            // 表单校验
+            if (!tenantName) { showError('请输入租户名称'); return; }
+            if (!username) { showError('请输入用户账号'); return; }
+            if (!password) { showError('请输入密码'); return; }
+            if (!mobile) { showError('请输入手机号'); return; }
+            if (!/^1\d{10}$/.test(mobile)) { showError('请输入正确的手机号'); return; }
+            if (!code) { showError('请输入验证码'); return; }
+
+            // 确保有tenantId
+            if (!tenantId) {
+                const success = await fetchTenantId();
+                if (!success) return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-2"></i>登录中...';
+
+            try {
+                const url = `${API_BASE}/system/auth/login-pass-and-sms`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'tenant-id': String(tenantId),
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        tenantName,
+                        username,
+                        password,
+                        mobile,
+                        code,
+                        rememberMe: true
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`请求失败：${response.status}`);
+                }
+
+                const result = await response.json();
+                if (result.code === 200 && result.data) {
+                    // 保存Token和过期时间
+                    const { accessToken, refreshToken, expiresTime } = result.data;
+                    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
+                    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+                    localStorage.setItem(STORAGE_KEYS.TENANT_ID, String(tenantId));
+                    localStorage.setItem(STORAGE_KEYS.EXPIRES_TIME, String(expiresTime));
+                    
+                    console.log('登录成功，accessToken：', accessToken);
+                    // 跳转到主页
+                    window.location.href = 'index.html';
+                } else {
+                    showError(`登录失败：${result.msg || '未知错误'}`);
+                    loginBtn.disabled = false;
+                    loginBtn.innerHTML = '<i class="fa fa-sign-in mr-2"></i>登 录';
+                }
+            } catch (error) {
+                console.error('登录异常：', error);
+                showError(`登录失败：${error.message}`);
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = '<i class="fa fa-sign-in mr-2"></i>登 录';
+            }
+        }
+
+        // ========== 事件绑定 ==========
+        sendSmsBtn.addEventListener('click', sendSmsCode);
+        loginBtn.addEventListener('click', doLogin);
+
+        // 页面加载时不再自动获取租户ID，在发送验证码或登录时按需获取
+    </script>
+</body>
+
+</html>

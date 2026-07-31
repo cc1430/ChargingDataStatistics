@@ -104,6 +104,10 @@
                     <i class="fa fa-refresh fa-spin mr-2"></i>
                     <span>加载中...</span>
                 </div>
+                <button id="logout-btn"
+                    class="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition mt-4">
+                    <i class="fa fa-sign-out mr-1"></i>退出登录
+                </button>
             </div>
         </div>
     </header>
@@ -243,6 +247,8 @@
         const timeRangeText = document.getElementById('time-range-text');
         // 新增下载按钮元素
         const downloadExcelBtn = document.getElementById('download-excel-btn');
+        // 退出登录按钮
+        const logoutBtn = document.getElementById('logout-btn');
 
         // 数据展示元素（新增订单金额）
         const totalOrderNumberEl = document.getElementById('totalOrderNumber');
@@ -260,12 +266,24 @@
         // 本地存储KEY定义
         const STORAGE_KEYS = {
             ACCESS_TOKEN: 'charging_access_token',
-            REFRESH_TOKEN: 'charging_refresh_token'
+            REFRESH_TOKEN: 'charging_refresh_token',
+            TENANT_ID: 'charging_tenant_id',
+            EXPIRES_TIME: 'charging_expires_time'
         };
 
-        // 初始Token（首次使用）
-        const INITIAL_ACCESS_TOKEN = 'ef2d09e14f7f4aa396efdeeaf4c91295';
-        const REFRESH_TOKEN = '3d146c265e75403492e4c2242cdd7bdb';
+        // ========== 登录检查：未登录或token已过期则跳转到登录页 ==========
+        (function checkLogin() {
+            const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+            const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
+            if (!token || !expiresTime || Date.now() >= Number(expiresTime)) {
+                // 清除过期的登录信息
+                localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+                localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+                localStorage.removeItem(STORAGE_KEYS.TENANT_ID);
+                localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
+                window.location.href = 'login.html';
+            }
+        })();
 
         // 接口基础配置
         const API_CONFIG = {
@@ -285,10 +303,12 @@
             getDeviceTotal: {
                 url: 'https://api-gateway.wasu.cn/charging-station/admin-api/charging-station/device/page'
             },
-            // 公共请求头
-            headers: {
-                'tenant-id': '1',
-                'Content-Type': 'application/json'
+            // 公共请求头（tenant-id 从 localStorage 动态获取）
+            get headers() {
+                return {
+                    'tenant-id': localStorage.getItem(STORAGE_KEYS.TENANT_ID) || '1',
+                    'Content-Type': 'application/json'
+                };
             }
         };
 
@@ -310,12 +330,12 @@
         // ========== Token 本地存储方法 ==========
         // 获取本地存储的Access Token
         function getAccessToken() {
-            return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) || INITIAL_ACCESS_TOKEN;
+            return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
         }
 
         // 获取本地存储的Refresh Token
         function getRefreshToken() {
-            return REFRESH_TOKEN;
+            return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
         }
 
         // 保存Token到本地存储
@@ -595,7 +615,7 @@
 
                 // 构造请求头（包含最新的Access Token）
                 const requestHeaders = {
-                    'tenant-id': '1',
+                    ...API_CONFIG.headers,
                     'Authorization': `Bearer ${getAccessToken()}`
                 };
 
@@ -672,6 +692,17 @@
         retryBtn.addEventListener('click', () => {
             // 重试时使用当前选择的日期
             fetchChargingData(startDateInput.value, endDateInput.value);
+        });
+
+        // 退出登录按钮点击事件
+        logoutBtn.addEventListener('click', () => {
+            // 清除所有登录信息
+            localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+            localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+            localStorage.removeItem(STORAGE_KEYS.TENANT_ID);
+            localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
+            // 跳转到登录页
+            window.location.href = 'login.html';
         });
 
         // 页面加载完成后初始化日期并自动获取数据
