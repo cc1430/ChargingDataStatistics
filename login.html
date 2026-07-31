@@ -7,6 +7,18 @@
     <title>登录 - 充电数据统计</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        // 页面最早期就检查已登录状态，已登录则立即跳转到主页，避免显示登录页
+        (function () {
+            try {
+                var token = localStorage.getItem('charging_access_token');
+                var expiresTime = localStorage.getItem('charging_expires_time');
+                if (token && expiresTime && Date.now() < Number(expiresTime)) {
+                    window.location.replace('index.html');
+                }
+            } catch (e) { }
+        })();
+    </script>
     <style>
         html, body {
             height: 100%;
@@ -96,7 +108,7 @@
             <!-- 用户账号 -->
             <div class="mb-3">
                 <label class="block text-base font-medium text-gray-700 mb-1">
-                    <i class="fa fa-user mr-1 text-purple-600 text-lg"></i>用户账号
+                    <i class="fa fa-user mr-1 text-purple-600" style="font-size:18px;width:20px;text-align:center"></i>用户账号
                 </label>
                 <input type="text" id="username" placeholder="请输入用户账号"
                     class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
@@ -105,10 +117,17 @@
             <!-- 密码 -->
             <div class="mb-3">
                 <label class="block text-base font-medium text-gray-700 mb-1">
-                    <i class="fa fa-lock mr-1 text-purple-600 text-lg"></i>密码
+                    <i class="fa fa-lock mr-1 text-purple-600" style="font-size:18px;width:20px;text-align:center"></i>密码
                 </label>
-                <input type="password" id="password" placeholder="请输入密码"
-                    class="input-field w-full px-3 py-2.5 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+                <div class="relative">
+                    <input type="password" id="password" placeholder="请输入密码"
+                        class="input-field w-full px-3 py-2.5 pr-10 border border-gray-300 rounded-lg outline-none text-gray-700 text-base">
+                    <button type="button" id="toggle-pwd-btn"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        title="显示/隐藏密码">
+                        <i class="fa fa-eye" style="font-size:16px"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- 手机号 -->
@@ -166,7 +185,7 @@
             const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
             const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
             if (token && expiresTime && Date.now() < Number(expiresTime)) {
-                window.location.href = 'index.html';
+                window.location.replace('index.html');
             }
         })();
 
@@ -174,6 +193,7 @@
         const tenantNameInput = document.getElementById('tenant-name');
         const usernameInput = document.getElementById('username');
         const passwordInput = document.getElementById('password');
+        const togglePwdBtn = document.getElementById('toggle-pwd-btn');
         const mobileInput = document.getElementById('mobile');
         const smsCodeInput = document.getElementById('sms-code');
         const sendSmsBtn = document.getElementById('send-sms-btn');
@@ -379,6 +399,15 @@
         // ========== 事件绑定 ==========
         sendSmsBtn.addEventListener('click', sendSmsCode);
         loginBtn.addEventListener('click', doLogin);
+
+        // 显示/隐藏密码切换
+        togglePwdBtn.addEventListener('click', () => {
+            const isPwd = passwordInput.type === 'password';
+            passwordInput.type = isPwd ? 'text' : 'password';
+            togglePwdBtn.innerHTML = isPwd
+                ? '<i class="fa fa-eye-slash" style="font-size:16px"></i>'
+                : '<i class="fa fa-eye" style="font-size:16px"></i>';
+        });
 
         // 页面加载时不再自动获取租户ID，在发送验证码或登录时按需获取
     </script>
