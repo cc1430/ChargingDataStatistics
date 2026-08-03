@@ -271,17 +271,69 @@
             EXPIRES_TIME: 'charging_expires_time'
         };
 
-        // ========== 登录检查：未登录或token已过期则跳转到登录页 ==========
+        // ========== 退出登录统一处理 ==========
+        function clearLoginInfo() {
+            localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+            localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+            localStorage.removeItem(STORAGE_KEYS.TENANT_ID);
+            localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
+        }
+
+        // 跳转到登录页
+        function redirectToLogin(msg) {
+            clearLoginInfo();
+            if (msg) {
+                try { alert(msg); } catch (e) { }
+            }
+            window.location.replace('login.html');
+        }
+
+        // ========== 登录检查：未登录则跳转到登录页 ==========
+        //                accessToken过期时尝试refreshToken，refresh失败才跳转登录页
         (function checkLogin() {
             const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+            const refreshTk = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
             const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
-            if (!token || !expiresTime || Date.now() >= Number(expiresTime)) {
-                // 清除过期的登录信息
-                localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-                localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-                localStorage.removeItem(STORAGE_KEYS.TENANT_ID);
-                localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
-                window.location.href = 'login.html';
+            const overlay = document.getElementById('auth-check-overlay');
+            const overlayText = document.getElementById('auth-check-text');
+
+            // 隐藏遮罩的工具函数
+            function hideOverlay() {
+                if (overlay) overlay.style.display = 'none';
+            }
+
+            // 1. 没有任何token（既无accessToken也无refreshToken）→ 直接跳转登录
+            if (!token && !refreshTk) {
+                clearLoginInfo();
+                window.location.replace('login.html');
+                return;
+            }
+
+            // 2. 有accessToken且未过期 → 正常进入
+            if (token && expiresTime && Date.now() < Number(expiresTime)) {
+                hideOverlay();
+                return;
+            }
+
+            // 3. accessToken过期但有refreshToken → 尝试刷新
+            if (refreshTk) {
+                if (overlayText) overlayText.textContent = '登录已过期，正在刷新Token...';
+                console.log('Access Token已过期，尝试通过Refresh Token刷新...');
+                refreshToken().then(success => {
+                    if (success) {
+                        console.log('Token刷新成功，继续访问主页');
+                        hideOverlay();
+                    } else {
+                        console.log('Refresh Token也已过期，跳转到登录页');
+                        redirectToLogin('登录已过期，请重新登录');
+                    }
+                }).catch(() => {
+                    redirectToLogin('登录已过期，请重新登录');
+                });
+            } else {
+                // 4. accessToken过期且无refreshToken → 直接跳转登录
+                clearLoginInfo();
+                window.location.replace('login.html');
             }
         })();
 
