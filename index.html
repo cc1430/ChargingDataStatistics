@@ -279,63 +279,13 @@
             localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
         }
 
-        // 跳转到登录页
-        function redirectToLogin(msg) {
+        // Token刷新失败时退出登录并跳转登录页
+        function redirectToLogin() {
             clearLoginInfo();
-            if (msg) {
-                try { alert(msg); } catch (e) { }
-            }
             window.location.replace('login.html');
         }
 
-        // ========== 登录检查：未登录则跳转到登录页 ==========
-        //                accessToken过期时尝试refreshToken，refresh失败才跳转登录页
-        (function checkLogin() {
-            const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
-            const refreshTk = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-            const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
-            const overlay = document.getElementById('auth-check-overlay');
-            const overlayText = document.getElementById('auth-check-text');
-
-            // 隐藏遮罩的工具函数
-            function hideOverlay() {
-                if (overlay) overlay.style.display = 'none';
-            }
-
-            // 1. 没有任何token（既无accessToken也无refreshToken）→ 直接跳转登录
-            if (!token && !refreshTk) {
-                clearLoginInfo();
-                window.location.replace('login.html');
-                return;
-            }
-
-            // 2. 有accessToken且未过期 → 正常进入
-            if (token && expiresTime && Date.now() < Number(expiresTime)) {
-                hideOverlay();
-                return;
-            }
-
-            // 3. accessToken过期但有refreshToken → 尝试刷新
-            if (refreshTk) {
-                if (overlayText) overlayText.textContent = '登录已过期，正在刷新Token...';
-                console.log('Access Token已过期，尝试通过Refresh Token刷新...');
-                refreshToken().then(success => {
-                    if (success) {
-                        console.log('Token刷新成功，继续访问主页');
-                        hideOverlay();
-                    } else {
-                        console.log('Refresh Token也已过期，跳转到登录页');
-                        redirectToLogin('登录已过期，请重新登录');
-                    }
-                }).catch(() => {
-                    redirectToLogin('登录已过期，请重新登录');
-                });
-            } else {
-                // 4. accessToken过期且无refreshToken → 直接跳转登录
-                clearLoginInfo();
-                window.location.replace('login.html');
-            }
-        })();
+        // ========== 页面不再校验token有效性，由API请求中的401处理逻辑自动刷新 ==========
 
         // 接口基础配置
         const API_CONFIG = {
@@ -414,14 +364,18 @@
                 const result = await response.json();
 
                 if (result.code !== 200) {
+                    redirectToLogin();
                     throw new Error(`刷新Token接口返回错误：${result.msg || '未知错误'}`);
                 }
 
-                // 保存新Token到本地
+                // 保存新Token到本地（同时更新refreshToken，支持token轮转）
                 const { accessToken, refreshToken: newRefreshToken } = result.data;
                 saveTokensToLocal(accessToken);
+                if (newRefreshToken) {
+                    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
+                }
 
-                console.log('Token刷新成功，新Access Token：', accessToken);
+                console.log('Token刷新成功');
                 return true;
 
             } catch (error) {
@@ -597,8 +551,8 @@
                             return fetchChargingData(startDate, endDate, retryCount + 1);
                         }
                     }
-                    throw new Error('Token已过期且刷新失败，请重新登录');
-
+                    redirectToLogin();
+                    return;
                 } else if (result.code !== 200) {
                     throw new Error(`接口返回错误：${result.msg || '未知错误'}`);
                 }
@@ -686,7 +640,8 @@
                     if (refreshSuccess) {
                         return downloadExcelFile(startDate, endDate, retryCount + 1);
                     }
-                    throw new Error('Token已过期且刷新失败，请重新登录');
+                    redirectToLogin();
+                    return;
                 }
 
                 if (!response.ok) {

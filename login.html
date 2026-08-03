@@ -40,6 +40,7 @@
         }
 
         .login-card {
+            display: none;
             background: white;
             border-radius: 0.75rem;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
@@ -321,27 +322,36 @@
             EXPIRES_TIME: 'charging_expires_time'
         };
 
-        // ========== 免登录检查：不阻塞页面渲染，后台异步刷新 ==========
+        // ========== 免登录检查（卡片默认隐藏，确认需登录后才显示） ==========
         (function checkAutoLogin() {
             const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
             const refreshTk = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
             const expiresTime = localStorage.getItem(STORAGE_KEYS.EXPIRES_TIME);
 
-            // 1. token未过期，直接跳转
+            function showLoginCard() {
+                const card = document.querySelector('.login-card');
+                if (card) card.style.display = '';
+            }
+
+            // 1. accessToken未过期，直接跳转主页
             if (token && expiresTime && Date.now() < Number(expiresTime)) {
                 window.location.replace('index.html');
                 return;
             }
 
-            // 2. token过期但有refreshToken，后台异步刷新（不阻塞页面）
+            // 2. accessToken过期但有refreshToken，异步刷新token
             if (refreshTk) {
                 setTimeout(async () => {
                     try {
+                        const tenantId = localStorage.getItem(STORAGE_KEYS.TENANT_ID) || '1';
                         const url = `${API_BASE}/system/auth/refresh-token?refreshToken=${refreshTk}`;
                         const response = await fetch(url, {
                             method: 'POST',
                             mode: 'cors',
-                            headers: { 'Content-Type': 'application/json' }
+                            headers: {
+                                'tenant-id': tenantId,
+                                'Content-Type': 'application/json'
+                            }
                         });
 
                         if (!response.ok) {
@@ -365,11 +375,19 @@
                     } catch (error) {
                         console.error('Token刷新失败：', error);
                     }
-                    console.log('未登录或登录已过期，显示登录页');
+                    // 刷新失败，清除登录信息，显示登录页
+                    console.log('Token刷新失败，清除登录信息');
+                    localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+                    localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+                    localStorage.removeItem(STORAGE_KEYS.TENANT_ID);
+                    localStorage.removeItem(STORAGE_KEYS.EXPIRES_TIME);
+                    showLoginCard();
                 }, 0);
-            } else {
-                console.log('未登录，显示登录页');
+                return;
             }
+
+            // 3. 无refreshToken，直接显示登录页
+            showLoginCard();
         })();
 
         // DOM元素
