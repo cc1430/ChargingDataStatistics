@@ -73,6 +73,7 @@
         .color-rose { color: #f43f5e; }    /* 玫瑰红 - 订单金额 */
         .color-amber { color: #f59e0b; }   /* 琥珀色 - 充电服务费 */
         .color-cyan { color: #06b6d4; }    /* 青蓝色 - 充电费总计 */
+        .color-lime { color: #84cc16; }    /* 黄绿色 - 总用户数 */
     </style>
 </head>
 
@@ -145,6 +146,11 @@
                 </div>
                 <!-- 核心数据行布局：同一行展示所有关键数据 -->
                 <div class="number-animate data-row">
+                    <!-- 总用户数 -->
+                    <div class="data-item">
+                        <p class="text-sm text-gray-500 mb-1">总用户数</p>
+                        <p class="text-3xl font-bold text-indigo-600" id="totalOrderUserNumber">0</p>
+                    </div>
                     <!-- 订单总数 -->
                     <div class="data-item">
                         <p class="text-sm text-gray-500 mb-1">订单总数</p>
@@ -155,15 +161,15 @@
                         <p class="text-sm text-gray-500 mb-1">订单金额（总计）</p>
                         <p class="text-3xl font-bold text-purple-600" id="totalOrderAmount">0.00</p>
                     </div>
-                    <!-- 充电服务费 -->
-                    <div class="data-item">
-                        <p class="text-sm text-gray-500 mb-1">充电服务费</p>
-                        <p class="text-3xl font-bold text-green-600" id="totalOrderServiceCharge">0.00</p>
-                    </div>
                     <!-- 充电费总计 -->
                     <div class="data-item">
                         <p class="text-sm text-gray-500 mb-1">充电费总计</p>
                         <p class="text-3xl font-bold text-orange-600" id="totalOrderElectricityBill">0.00</p>
+                    </div>
+                    <!-- 充电服务费 -->
+                    <div class="data-item">
+                        <p class="text-sm text-gray-500 mb-1">充电服务费</p>
+                        <p class="text-3xl font-bold text-green-600" id="totalOrderServiceCharge">0.00</p>
                     </div>
                 </div>
                 <p class="text-gray-500 mt-4 text-center" id="time-range-text">统计周期：2025-08-01 至 2026-02-13</p>
@@ -180,6 +186,11 @@
                 </div>
                 <!-- 充电数据汇总行布局 -->
                 <div class="number-animate data-row">
+                    <!-- 总用户数 -->
+                    <div class="data-item">
+                        <p class="text-sm text-gray-500 mb-1">总用户数</p>
+                        <p class="text-3xl font-bold color-lime" id="summaryOrderUserNumber">0</p>
+                    </div>
                     <!-- 充电桩数量 -->
                     <div class="data-item">
                         <p class="text-sm text-gray-500 mb-1">充电桩数量</p>
@@ -195,15 +206,15 @@
                         <p class="text-sm text-gray-500 mb-1">订单金额</p>
                         <p class="text-3xl font-bold color-rose" id="summaryOrderAmount">0.00</p>
                     </div>
-                    <!-- 充电服务费（去掉汇总） -->
-                    <div class="data-item">
-                        <p class="text-sm text-gray-500 mb-1">充电服务费</p>
-                        <p class="text-3xl font-bold color-amber" id="summaryServiceCharge">0.00</p>
-                    </div>
                     <!-- 充电费总计（去掉汇总） -->
                     <div class="data-item">
                         <p class="text-sm text-gray-500 mb-1">充电费总计</p>
                         <p class="text-3xl font-bold color-cyan" id="summaryElectricityBill">0.00</p>
+                    </div>
+                    <!-- 充电服务费（去掉汇总） -->
+                    <div class="data-item">
+                        <p class="text-sm text-gray-500 mb-1">充电服务费</p>
+                        <p class="text-3xl font-bold color-amber" id="summaryServiceCharge">0.00</p>
                     </div>
                 </div>
                 <p class="text-gray-500 mt-4 text-center text-sm">汇总数据包含历史累计值</p>
@@ -228,7 +239,7 @@
     <footer class="bg-gray-800 text-white py-6 mt-auto">
         <div class="container mx-auto px-4 text-center text-sm">
             <p>© 2026 充电数据统计平台 版权所有</p>
-            <p class="mt-2 text-gray-400">数据来源：wasu.cn 充电场站接口</p>
+            <p class="mt-2 text-gray-400">数据来源：充电桩接口</p>
         </div>
     </footer>
 
@@ -251,12 +262,14 @@
         const logoutBtn = document.getElementById('logout-btn');
 
         // 数据展示元素（新增订单金额）
+        const totalOrderUserNumberEl = document.getElementById('totalOrderUserNumber'); // 新增：总用户数
         const totalOrderNumberEl = document.getElementById('totalOrderNumber');
         const totalOrderAmountEl = document.getElementById('totalOrderAmount'); // 新增
         const totalOrderServiceChargeEl = document.getElementById('totalOrderServiceCharge');
         const totalOrderElectricityBillEl = document.getElementById('totalOrderElectricityBill');
 
         // 充电数据汇总元素
+        const summaryOrderUserNumberEl = document.getElementById('summaryOrderUserNumber'); // 新增：总用户数
         const totalDeviceNumberEl = document.getElementById('totalDeviceNumber');
         const summaryOrderNumberEl = document.getElementById('summaryOrderNumber');
         const summaryOrderAmountEl = document.getElementById('summaryOrderAmount');
@@ -314,11 +327,9 @@
             }
         };
 
-        // ========== 工具函数：获取前一天日期并格式化 ==========
-        function getYesterdayDate() {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            return formatDateToISO(yesterday);
+        // ========== 工具函数：获取今天日期并格式化 ==========
+        function getTodayDate() {
+            return formatDateToISO(new Date());
         }
 
         // 格式化日期为YYYY-MM-DD格式
@@ -478,18 +489,21 @@
         // ========== 计算汇总数据 ==========
         function calculateSummaryData() {
             // 获取核心数据
+            const coreOrderUserNumber = parseInt(totalOrderUserNumberEl.textContent.replace(/,/g, '')) || 0;
             const coreOrderNumber = parseInt(totalOrderNumberEl.textContent.replace(/,/g, '')) || 0;
             const coreOrderAmount = parseFloat(totalOrderAmountEl.textContent) || 0;
             const coreServiceCharge = parseFloat(totalOrderServiceChargeEl.textContent) || 0;
             const coreElectricityBill = parseFloat(totalOrderElectricityBillEl.textContent) || 0;
 
             // 计算汇总数据
+            const summaryOrderUserNumber = coreOrderUserNumber + 5518;
             const summaryOrderNumber = coreOrderNumber + 56725;
             const summaryOrderAmount = (coreOrderAmount + 41215.53).toFixed(2);
             const summaryServiceCharge = (coreServiceCharge + 17420.59).toFixed(2);
             const summaryElectricityBill = (coreElectricityBill + 23794.94).toFixed(2);
 
             // 更新汇总数据展示
+            summaryOrderUserNumberEl.textContent = summaryOrderUserNumber.toLocaleString();
             summaryOrderNumberEl.textContent = summaryOrderNumber.toLocaleString();
             summaryOrderAmountEl.textContent = summaryOrderAmount;
             summaryServiceChargeEl.textContent = summaryServiceCharge;
@@ -565,6 +579,7 @@
                 const totalAmountYuan = ((data.totalOrderServiceCharge + data.totalOrderElectricityBill) / 100).toFixed(2);
 
                 // 更新页面数据
+                totalOrderUserNumberEl.textContent = (data.totalOrderUserNumber || 0).toLocaleString(); // 新增：总用户数
                 totalOrderNumberEl.textContent = data.totalOrderNumber.toLocaleString(); // 数字千分位格式化
                 totalOrderAmountEl.textContent = totalAmountYuan; // 新增：订单金额
                 totalOrderServiceChargeEl.textContent = serviceChargeYuan;
@@ -716,8 +731,8 @@
         window.addEventListener('DOMContentLoaded', () => {
             // 固定开始日期为2025-08-01
             const defaultStartDate = '2025-08-01';
-            // 获取前一天日期作为默认结束日期
-            const defaultEndDate = getYesterdayDate();
+            // 获取今天日期作为默认结束日期
+            const defaultEndDate = getTodayDate();
             
             // 设置默认日期
             startDateInput.value = defaultStartDate;
