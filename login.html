@@ -40,7 +40,6 @@
         }
 
         .login-card {
-            display: none;
             background: white;
             border-radius: 0.75rem;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
@@ -339,8 +338,9 @@
                 return;
             }
 
-            // 2. accessToken过期但有refreshToken，异步刷新token
+            // 2. accessToken过期但有refreshToken，先显示登录表单，再异步刷新token
             if (refreshTk) {
+                showLoginCard();
                 setTimeout(async () => {
                     try {
                         const tenantId = localStorage.getItem(STORAGE_KEYS.TENANT_ID) || '1';
